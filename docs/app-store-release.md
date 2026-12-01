@@ -27,6 +27,7 @@ git log --oneline --first-parent <前のバージョンを上げたコミット>
 | プロモーション用テキスト | 170 | 不要（いつでも変えられる） | そのバージョンの目玉を 1〜2 文で |
 | 概要 | 4000 | 要（新しいバージョンを出すときだけ変えられる） | 機能が増えたら足す |
 | App Review に関する情報のメモ | 4000 | — | 審査の人が新しい機能を確かめる手順 |
+| Bluesky への告知（App Store Connect ではない） | 1 投稿 300 | — | 公開されたら bluepicca.bsky.social にスレッドで投稿する |
 
 日本語と英語の両方を入れる。
 
@@ -51,13 +52,13 @@ git diff <前のバージョンを上げたコミット> <今回の最終ビル�
 ```
 ■ 新機能
 ・プッシュ通知：自分宛ての返信・メンション・引用などを通知します（設定 → 通知 で種類を選べます）
+・ホームのリアルタイム更新：フォロー中の人の新しい投稿が届くと自動で更新します。読んでいる途中は「N件の新着」と表示します
+・ホームのタイムラインを、引っ張って更新できるようになりました
 ・プロフィール編集：設定からアイコン・ヘッダー・名前・自己紹介・リンクを編集できます
 ・プロフィール画面を作り直しました。ポストの「返信なし／返信あり／メディア」の切り替えや、ミュート・ブロックのメニューを追加しました
 ・ユーザー検索：検索画面で「投稿／ユーザー」を切り替えられます。「@」から入力するとユーザーを探せます
-・言語フィルタ：設定 → タイムライン で、表示する言語を選べます
 ・ミュートワード：対象（本文とタグ／タグのみ）と期間を選べるようになり、Bluesky のミュートワードと同期します。引用・リンクカード・画像の説明文、検索結果やプロフィールにも効きます
-・ホームのリアルタイム更新：フォロー中の人の新しい投稿が届くと自動で更新します。読んでいる途中は「N件の新着」と表示します
-・ホームのタイムラインを、引っ張って更新できるようになりました
+・言語フィルタ：設定 → タイムライン で、表示する言語を選べます
 ・タイムラインで続いている返信を字下げして表示します
 
 ■ 改善・修正
@@ -74,13 +75,13 @@ git diff <前のバージョンを上げたコミット> <今回の最終ビル�
 ```
 New
 - Push notifications for replies, mentions, quotes and more (Settings > Notifications)
+- The home timeline updates in real time and shows "N new posts" while you are reading
+- Pull to refresh on the home timeline
 - Edit your profile from Settings: avatar, banner, name, bio and links
 - Redesigned profile screen with Posts / Replies / Media filters and a menu to mute or block
 - Search for users: switch between Posts and Users, or start with "@"
-- Language filter for timelines (Settings > Timeline)
 - Muted words can now have a scope and a duration, and sync with your Bluesky account. They also apply to quotes, link cards, image alt text, search results and profiles
-- The home timeline updates in real time and shows "N new posts" while you are reading
-- Pull to refresh on the home timeline
+- Language filter for timelines (Settings > Timeline)
 - Reply chains in the timeline are shown with an indent
 
 Improvements and fixes
@@ -97,11 +98,11 @@ Improvements and fixes
 ### プロモーション用テキスト
 
 ```
-1.2 でプッシュ通知に対応しました。ホームのリアルタイム更新、プロフィールの編集、ユーザー検索、言語フィルタも加わりました。
+1.2 でプッシュ通知に対応しました。ホームのリアルタイム更新と引っ張って更新、プロフィールの編集、ユーザー検索も加わりました。
 ```
 
 ```
-Version 1.2 adds push notifications, a real-time home timeline, profile editing, user search and a language filter.
+Version 1.2 adds push notifications, a real-time home timeline with pull to refresh, profile editing and user search.
 ```
 
 ### 概要
@@ -191,6 +192,42 @@ Safety and privacy
 ```
 プッシュ通知は 設定 → 通知 →「通知を受け取る」をオンにすると有効になります。自分の投稿への返信などが、開発者が運営する中継サーバーを通して届きます。デモ用アカウントは上記のとおりです。
 Push notifications can be turned on in Settings > Notifications. Replies to your posts and similar activity are delivered through a relay server run by the developer.
+```
+
+### Bluesky への告知（bluepicca.bsky.social）
+
+審査が通って公開されたら投稿する。1 投稿 300 文字までなので、3 つの投稿をスレッドにつなげる。
+1 つ目に目玉の新機能と App Store のリンク、2 つ目にほかの変更、3 つ目に直した問題を書く。
+
+```
+Bluepicca 1.2 を公開しました🎉
+
+主な新機能
+・プッシュ通知（返信・メンション・引用など、通知する種類を選べます）
+・ホームのリアルタイム更新（読んでいる途中は「N件の新着」で待ちます）
+・ホームを引っ張って更新
+・設定からプロフィールを編集
+・ユーザー検索（「@」から入力）
+
+https://apps.apple.com/jp/app/bluepicca/id6788329902
+```
+
+```
+ほかの変更
+・ミュートワードに対象と期間を設定でき、Bluesky のミュートワードと同期します
+・プロフィール画面を作り直しました（返信なし／返信あり／メディアの切り替え）
+・続いている返信を字下げして表示
+・タイムラインの言語フィルタ
+・画像を最大 2MB・長辺 4000px の高画質で投稿
+```
+
+```
+直した問題
+・更新すると読んでいた位置が飛ぶ
+・長く開いたままにするとプロフィールが空になる
+・リンク付きの投稿が重複して投稿される
+・長押しメニューからミュートできない
+ほか、細かな改善をしています
 ```
 
 ### 1.2 で見直したもの
