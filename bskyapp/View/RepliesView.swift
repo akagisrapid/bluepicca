@@ -64,9 +64,9 @@ struct RepliesView: View {
     }
     .sheet(isPresented: $isShowReplyCard) {
       if let notification = selectedNotification {
-        ReplyPostCardView(
-          notification: notification,
-          isShowReplyCard: $isShowReplyCard
+        PostComposerView(
+          mode: .reply(ComposerTarget(notification: notification)),
+          isPresented: $isShowReplyCard
         )
       }
     }

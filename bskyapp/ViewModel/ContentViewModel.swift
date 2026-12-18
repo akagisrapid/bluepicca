@@ -387,22 +387,4 @@ class ContentViewModel: ObservableObject {
       return try await GetTimelineApi().getTimeline(cursor: cursor)
     }
   }
-
-  // MARK: - ハッシュタグフィード管理
-
-  @MainActor
-  func addHashtagFeed(_ tag: String) {
-    HashtagFeedManager.shared.add(tag)
-    guard !feedTabs.contains(where: { $0.hashtag == tag }) else { return }
-    feedTabs.append(FeedTab.forHashtag(tag))
-  }
-
-  @MainActor
-  func removeHashtagFeed(_ tag: String) {
-    HashtagFeedManager.shared.remove(tag)
-    feedTabs.removeAll { $0.hashtag == tag }
-    if selectedTab.hashtag == tag {
-      selectTab(.home)
-    }
-  }
 }

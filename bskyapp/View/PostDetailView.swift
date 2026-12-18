@@ -63,7 +63,7 @@ struct PostDetailView: View {
       Text("この操作は取り消せません。")
     }
     .sheet(isPresented: $isShowingReplySheet) {
-      ReplyPostCardView(post: viewModel.post, isShowReplyCard: $isShowingReplySheet)
+      PostComposerView(mode: .reply(ComposerTarget(post: viewModel.post)), isPresented: $isShowingReplySheet)
     }
     .onChange(of: isShowingReplySheet) { _, isShowing in
       if !isShowing {
@@ -71,7 +71,7 @@ struct PostDetailView: View {
       }
     }
     .sheet(isPresented: $isShowingQuoteSheet) {
-      QuotePostCardView(post: viewModel.post, isShowQuoteCard: $isShowingQuoteSheet)
+      PostComposerView(mode: .quote(ComposerTarget(post: viewModel.post)), isPresented: $isShowingQuoteSheet)
     }
     .sheet(item: $hashtagSearchItem) { item in
       SearchView(initialQuery: item.query)
