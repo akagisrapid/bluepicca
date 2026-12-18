@@ -41,10 +41,4 @@ class LikesViewModel: ObservableObject {
       dlog("Error fetching target post: \(error)")
     }
   }
-
-  func clearLikes() {
-    likes = []
-    targetPost = nil
-    errorMessage = nil
-  }
 }

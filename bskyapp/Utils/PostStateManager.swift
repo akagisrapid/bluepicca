@@ -143,12 +143,4 @@ class PostStateManager {
             saveRepostedPosts(repostedPosts)
         }
     }
-
-    // MARK: - データクリア
-
-    /// 全ての状態をクリア（ログアウト時などに使用）
-    func clearAllStates() {
-        userDefaults.removeObject(forKey: likedPostsKey)
-        userDefaults.removeObject(forKey: repostedPostsKey)
-    }
 }

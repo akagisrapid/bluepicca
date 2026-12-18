@@ -80,11 +80,6 @@ struct TimelineCardViewModel {
     return reply?.parent?.author?.displayName ?? reply?.parent?.author?.handle ?? ""
   }
 
-  /// リプライ先の作者ハンドル
-  var replyTargetAuthorHandle: String {
-    return reply?.parent?.author?.handle ?? ""
-  }
-
   /// リプライ先のテキスト（プレビュー用）
   var replyTargetText: String {
     let text = reply?.parent?.record?.text ?? ""
@@ -92,11 +87,6 @@ struct TimelineCardViewModel {
       return String(text.prefix(50)) + "..."
     }
     return text
-  }
-
-  /// スレッドのルート投稿（タップでスレッド全体を表示）
-  var replyRootPost: Post? {
-    return reply?.root
   }
 
   /// リプライ先の親投稿（プレビュー表示用）
@@ -112,14 +102,6 @@ struct TimelineCardViewModel {
   }
 
   // MARK: - 添付情報
-
-  var imageCount: Int {
-    return post.embed?.resolvedImages?.count ?? 0
-  }
-
-  var externalUrl: String? {
-    return post.embed?.resolvedExternal?.uri
-  }
 
   var externalLink: EmbeddedExternalViewItem? {
     return post.embed?.resolvedExternal

@@ -226,9 +226,9 @@ struct SearchView: View {
         }
       }
       .sheet(isPresented: $isShowPostCard) {
-        PostCardView(
-          viewModel: PostCardViewModel(text: "\(viewModel.query) "),
-          isShowPostCard: $isShowPostCard
+        PostComposerView(
+          mode: .new(text: "\(viewModel.query) "),
+          isPresented: $isShowPostCard
         )
       }
     }

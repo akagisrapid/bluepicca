@@ -27,7 +27,6 @@ struct TimelineCardView: View {
   @ObservedObject private var rtFilterManager = RTFilterManager.shared
   @ObservedObject private var highlightManager = UserHighlightManager.shared
   @ObservedObject private var labelManager = ContentLabelManager.shared
-  @ScaledMetric(relativeTo: .subheadline) private var timelineAvatarSize: CGFloat = 30
 
   init(viewModel: TimelineCardViewModel) {
     self.viewModel = viewModel
@@ -614,10 +613,10 @@ struct TimelineCardView: View {
       swipeButton(for: SwipeAction(rawValue: swipeTrailingActionRaw) ?? .repost)
     }
     .sheet(isPresented: $isShowingReplySheet) {
-      ReplyPostCardView(post: viewModel.post, isShowReplyCard: $isShowingReplySheet)
+      PostComposerView(mode: .reply(ComposerTarget(post: viewModel.post)), isPresented: $isShowingReplySheet)
     }
     .sheet(isPresented: $isShowingQuoteSheet) {
-      QuotePostCardView(post: viewModel.post, isShowQuoteCard: $isShowingQuoteSheet)
+      PostComposerView(mode: .quote(ComposerTarget(post: viewModel.post)), isPresented: $isShowingQuoteSheet)
     }
     .sheet(item: $hashtagSearchItem) { item in
       SearchView(initialQuery: item.query)

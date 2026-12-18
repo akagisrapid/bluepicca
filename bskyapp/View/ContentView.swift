@@ -13,11 +13,9 @@ struct ContentView: View {
   @ObservedObject private var languageFilterManager = LanguageFilterManager.shared
   @ObservedObject private var labelManager = ContentLabelManager.shared
   @State private var isShowReplies = false
-  @State private var isShowLikes = false
   @State private var isShowSettings = false
   @State private var isShowBookmarks = false
   @State private var isShowSearch = false
-  @State private var selectedPostForLikes: Post?
   @State private var navigationTarget: Post?
   @State private var profileNavActor: String?
   @State private var scrollProxy: ScrollViewProxy? = nil
@@ -57,8 +55,8 @@ struct ContentView: View {
           ToastOverlay(toastManager: toastManager)
         }
         .sheet(isPresented: $viewModel.isShowPostCard) {
-          PostCardView(
-            viewModel: PostCardViewModel(text: ""), isShowPostCard: $viewModel.isShowPostCard
+          PostComposerView(
+            mode: .new(), isPresented: $viewModel.isShowPostCard
           )
           .padding()
           .background(.clear)
@@ -241,13 +239,6 @@ struct ContentView: View {
   }
 
   // MARK: - Tab strip
-
-  @ViewBuilder
-  private var tabStripIfNeeded: some View {
-    if feedSelectorStyle == "tabs" && viewModel.feedTabs.count > 1 {
-      feedTabStrip
-    }
-  }
 
   private var feedTabStrip: some View {
     ScrollView(.horizontal, showsIndicators: false) {

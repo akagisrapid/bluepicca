@@ -102,7 +102,7 @@ struct HTTPErrorTests {
     #expect(notJSON.localizedDescription == "HTTP 502")
   }
 
-  /// 429 だけはレート制限の案内に差し替える（ContentViewModel / PostCardViewModel が使う）
+  /// 429 だけはレート制限の案内に差し替える（ContentViewModel / LikesViewModel が使う）
   @Test func rateLimitGetsUserFacingMessage() {
     let limited = HTTPError(url: nil, statusCode: 429, body: Data())
     #expect(limited.userFacingMessage == "アクセスが集中しています。しばらくしてから再度お試しください。")

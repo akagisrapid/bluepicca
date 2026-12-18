@@ -89,11 +89,6 @@ class ProfileViewModel: ObservableObject {
     isProcessingFollow = false
   }
 
-  @MainActor
-  func forceRefreshProfile() async {
-    await fetchProfile()
-  }
-
   // MARK: - ミュート
 
   @MainActor

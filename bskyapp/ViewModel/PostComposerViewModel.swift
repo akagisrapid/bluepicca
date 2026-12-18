@@ -7,12 +7,47 @@ struct IdentifiableImage: Identifiable {
   let image: UIImage
 }
 
-/// 新規・返信・引用の投稿コンポーザーが共有する状態とロジックの基底クラス。
-///
-/// テキスト・画像選択・アップロード進捗などの共通状態と、文字数チェック／画像の追加・削除／
-/// 画像アップロードといった共通処理をまとめる。各コンポーザーは本クラスを継承し、
-/// 固有の投稿処理（postText / postReply / postQuote）や初期化のみを実装する。
+/// 返信先・引用元として画面に出す投稿。通知からも投稿からも作れる
+struct ComposerTarget {
+  let uri: String?
+  let cid: String?
+  let did: String
+  let displayName: String
+  let handle: String
+  let avatarUrl: URL?
+  let text: String
+
+  init(post: Post) {
+    uri = post.uri
+    cid = post.cid
+    did = post.author?.did ?? ""
+    displayName = post.author?.displayName ?? post.author?.handle ?? ""
+    handle = post.author?.handle ?? ""
+    avatarUrl = post.author?.avatarUrl
+    text = post.record?.text ?? ""
+  }
+
+  init(notification: NotificationItem) {
+    uri = notification.uri
+    cid = notification.cid
+    did = notification.author.did
+    displayName = notification.author.displayName ?? notification.author.handle ?? ""
+    handle = notification.author.handle ?? ""
+    avatarUrl = notification.author.avatarUrl
+    text = notification.record?.text ?? ""
+  }
+}
+
+enum ComposerMode {
+  case new(text: String = "")
+  case reply(ComposerTarget)
+  case quote(ComposerTarget)
+}
+
+/// 新規・返信・引用の投稿画面の状態と送信処理
 class PostComposerViewModel: ObservableObject {
+  let mode: ComposerMode
+
   @Published var text: String = ""
   @Published var isPostCompleted: Bool = false
   @Published var isPostFailed: Bool = false
@@ -24,9 +59,32 @@ class PostComposerViewModel: ObservableObject {
   @Published var uploadProgress: Double = 0.0
   /// 送信ボタンを押してから完了するまで true。リンクカードの OGP 取得中も連打を防ぐ
   @Published var isPosting: Bool = false
+  // 返信・引用の制限（新規投稿だけが使う）
+  @Published var selectedThreadgateRules: Set<ThreadgateRule> = []
+  @Published var replyDisabled: Bool = false
+  @Published var quotingDisabled: Bool = false
 
   let maxTextCount: Int = 300
   let maxImageCount: Int = 4
+
+  init(mode: ComposerMode) {
+    self.mode = mode
+    if case .new(let text) = mode { self.text = text }
+    // 引用は本文が空でも投稿できる
+    isTextValid = isQuote
+  }
+
+  var isQuote: Bool {
+    if case .quote = mode { return true }
+    return false
+  }
+
+  var target: ComposerTarget? {
+    switch mode {
+    case .new: nil
+    case .reply(let target), .quote(let target): target
+    }
+  }
 
   var textCountString: String {
     "\(text.count) / \(maxTextCount)"
@@ -36,14 +94,12 @@ class PostComposerViewModel: ObservableObject {
     selectedImages.count < maxImageCount
   }
 
-  /// テキストと画像の有無から投稿可能かを判定し `isTextValid` を更新する。
-  /// デフォルトは「テキストか画像のいずれかがあり、かつ上限文字数以内」。
-  /// 空テキストを許容する場合（引用など）はサブクラスで上書きする。
+  /// 本文か画像があり（引用は空でもよい）、上限文字数以内なら投稿できる
   func checkTextCount() {
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
-      let hasImages = !self.selectedImages.isEmpty
-      self.isTextValid = (hasImages || 0 < self.text.count) && self.text.count <= self.maxTextCount
+      let hasContent = self.isQuote || !self.selectedImages.isEmpty || !self.text.isEmpty
+      self.isTextValid = hasContent && self.text.count <= self.maxTextCount
     }
   }
 
@@ -56,15 +112,32 @@ class PostComposerViewModel: ObservableObject {
     checkTextCount()
   }
 
+  /// 画像を追加する。大きい画像は投稿時に圧縮されることを予告する
   func loadImage(from item: PhotosPickerItem) {
     Task { [weak self] in
       guard let self else { return }
       do {
         let data = try await item.loadTransferable(type: Data.self)
         guard let imageData = data, let image = UIImage(data: imageData) else { return }
+        let originalSize = imageData.count
+
+        guard let compressedData = ImageCompressionHelper.compressImage(image) else {
+          await MainActor.run {
+            self.errorMessage = String(localized: "この画像は使用できません")
+          }
+          return
+        }
+        let compressedSizeString = ImageCompressionHelper.formatFileSize(compressedData.count)
+        let originalSizeString = ImageCompressionHelper.formatFileSize(originalSize)
+
         await MainActor.run {
           if self.appendImageIfPossible(image) {
             self.checkTextCount()
+            if originalSize > ImageCompressionHelper.maxFileSizeBytes {
+              self.errorMessage = String(
+                localized: "画像が大きいため、投稿時に圧縮されます (\(originalSizeString) → \(compressedSizeString))"
+              )
+            }
           }
         }
       } catch {
@@ -74,7 +147,6 @@ class PostComposerViewModel: ObservableObject {
   }
 
   /// 上限内であれば画像を追加して `true` を返す。上限超過時は `errorMessage` を設定し `false`。
-  /// MainActor 上から呼び出すこと。
   @MainActor
   func appendImageIfPossible(_ image: UIImage) -> Bool {
     guard selectedImages.count < maxImageCount else {
@@ -86,8 +158,63 @@ class PostComposerViewModel: ObservableObject {
     return true
   }
 
-  /// 選択済み画像があればアップロードし、結果（空なら nil）を返す共通処理。
-  func uploadSelectedImagesIfNeeded() async throws -> [UploadedImage]? {
+  func post() async throws {
+    do {
+      // 返信先・引用元の URI / CID は画像を上げる前に確かめる
+      var ref: (uri: String, cid: String)?
+      if let target {
+        guard let uri = target.uri, let cid = target.cid else {
+          let message =
+            isQuote
+            ? String(localized: "引用に必要な情報が不足しています")
+            : String(localized: "リプライに必要な情報が不足しています")
+          throw NSError(
+            domain: "PostComposer", code: -1, userInfo: [NSLocalizedDescriptionKey: message])
+        }
+        ref = (uri, cid)
+      }
+
+      let images = try await uploadSelectedImagesIfNeeded()
+      let service = PostCreationService.shared
+      switch (mode, ref) {
+      case (.reply, let ref?):
+        try await service.createReply(
+          text: text, images: images, parentUri: ref.uri, parentCid: ref.cid)
+      case (.quote, let ref?):
+        try await service.createQuotePost(
+          text: text, images: images, quotedUri: ref.uri, quotedCid: ref.cid)
+      default:
+        try await service.createPost(
+          text: text,
+          images: images,
+          threadgateRules: selectedThreadgateRules,
+          replyDisabled: replyDisabled,
+          quotingDisabled: quotingDisabled)
+      }
+
+      await MainActor.run {
+        isPostCompleted = true
+        text = ""
+        selectedImages = []
+        selectedPhotoItems = []
+        NotificationCenter.default.post(name: .postCreated, object: nil)
+      }
+    } catch {
+      await MainActor.run {
+        isUploading = false
+        errorMessage = error.localizedDescription
+        if (error as? HTTPError)?.statusCode == 429 {
+          errorMessage = String(localized: "投稿回数制限に達しました。しばらく待ってから再度お試しください。")
+          SessionManager.shared.clearSession()
+        }
+        isPostFailed = true
+      }
+      throw error
+    }
+  }
+
+  /// 選択済み画像があればアップロードし、結果（空なら nil）を返す。
+  private func uploadSelectedImagesIfNeeded() async throws -> [UploadedImage]? {
     guard !selectedImages.isEmpty else { return nil }
     await MainActor.run {
       isUploading = true

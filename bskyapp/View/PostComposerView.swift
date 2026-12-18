@@ -1,36 +1,73 @@
 import PhotosUI
 import SwiftUI
 
-struct PostCardView: View {
-  @StateObject var viewModel: PostCardViewModel
-  @Binding var isShowPostCard: Bool
-  @Environment(\.dismiss) private var dismiss
+/// 新規・返信・引用の投稿画面
+struct PostComposerView: View {
+  @Binding var isPresented: Bool
+  @StateObject private var viewModel: PostComposerViewModel
   @Environment(\.modelContext) private var modelContext
   @FocusState private var isTextEditorFocused: Bool
   @State private var isShowDrafts = false
   @State private var isDraftSaved = false
   @State private var showReplyAudiencePicker = false
 
+  init(mode: ComposerMode, isPresented: Binding<Bool>) {
+    _isPresented = isPresented
+    _viewModel = StateObject(wrappedValue: PostComposerViewModel(mode: mode))
+  }
+
+  private var isNewPost: Bool {
+    if case .new = viewModel.mode { return true }
+    return false
+  }
+
+  private var title: LocalizedStringKey {
+    switch viewModel.mode {
+    case .new: "新しいポスト"
+    case .reply: "リプライ"
+    case .quote: "引用ポスト"
+    }
+  }
+
+  private var completedMessage: LocalizedStringKey {
+    switch viewModel.mode {
+    case .new: "送信完了"
+    case .reply: "リプライを送信しました"
+    case .quote: "引用ポストを送信しました"
+    }
+  }
+
   var body: some View {
     NavigationStack {
       VStack(spacing: 0) {
+        if case .reply(let target) = viewModel.mode {
+          replyTargetHeader(target)
+          Divider()
+        }
         textEditorArea
         selectedImagesRow
         uploadProgressRow
+        if case .quote(let target) = viewModel.mode {
+          quotedPostPreview(target)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+        }
         Spacer()
         bottomToolbar
       }
-      .navigationTitle("新しいポスト")
+      .navigationTitle(title)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        ToolbarItem(placement: .navigationBarTrailing) {
-          Button(action: { saveDraft() }) {
-            SwiftUI.Label("下書きに保存", systemImage: "doc.badge.plus").labelStyle(.iconOnly)
+        if isNewPost {
+          ToolbarItem(placement: .navigationBarTrailing) {
+            Button(action: { saveDraft() }) {
+              SwiftUI.Label("下書きに保存", systemImage: "doc.badge.plus").labelStyle(.iconOnly)
+            }
+            .disabled(viewModel.text.isEmpty)
           }
-          .disabled(viewModel.text.isEmpty)
         }
         ToolbarItem(placement: .navigationBarTrailing) {
-          Button("閉じる", systemImage: "xmark") { isShowPostCard = false }
+          Button("閉じる", systemImage: "xmark") { isPresented = false }
         }
       }
       .sheet(isPresented: $isShowDrafts) {
@@ -50,7 +87,7 @@ struct PostCardView: View {
         Button("OK") {}
       }
       .alert(isPresented: $viewModel.isPostCompleted) {
-        Alert(title: Text("送信完了"), message: nil)
+        Alert(title: Text(completedMessage), message: nil)
       }
       .alert(isPresented: $viewModel.isPostFailed) {
         Alert(title: Text("送信エラー"), message: Text(viewModel.errorMessage))
@@ -65,7 +102,74 @@ struct PostCardView: View {
 
   // MARK: - Subviews
 
-  @ViewBuilder
+  private func replyTargetHeader(_ target: ComposerTarget) -> some View {
+    HStack(alignment: .top, spacing: 10) {
+      ProfileImageView(
+        viewModel: AsyncImageViewModel(
+          url: target.avatarUrl,
+          imageSize: .timeline,
+          alt: target.displayName
+        ),
+        actor: target.did
+      )
+      .frame(width: 36, height: 36)
+
+      VStack(alignment: .leading, spacing: 2) {
+        Text(target.displayName)
+          .font(.subheadline)
+          .fontWeight(.medium)
+        Text(target.text)
+          .font(.body)
+          .foregroundColor(.secondary)
+          .lineLimit(3)
+      }
+
+      Spacer()
+    }
+    .padding(.horizontal)
+    .padding(.vertical, 10)
+  }
+
+  private func quotedPostPreview(_ target: ComposerTarget) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack(spacing: 6) {
+        AsyncImage(url: target.avatarUrl) { image in
+          image.resizable()
+        } placeholder: {
+          Circle().fill(Color(.systemGray5))
+        }
+        .frame(width: 16, height: 16)
+        .clipShape(Circle())
+
+        Text(target.displayName)
+          .font(.caption)
+          .fontWeight(.semibold)
+          .foregroundColor(.primary)
+          .lineLimit(1)
+
+        Text("@\(target.handle)")
+          .font(.caption2)
+          .foregroundColor(.secondary)
+          .lineLimit(1)
+      }
+
+      if !target.text.isEmpty {
+        Text(target.text)
+          .font(.caption)
+          .foregroundColor(.primary)
+          .lineLimit(4)
+      }
+    }
+    .padding(10)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Color(.systemGray6))
+    .clipShape(RoundedRectangle(cornerRadius: 8))
+    .overlay(
+      RoundedRectangle(cornerRadius: 8)
+        .stroke(Color(.systemGray4), lineWidth: 0.5)
+    )
+  }
+
   private var textEditorArea: some View {
     TextEditor(text: $viewModel.text)
       .padding(8)
@@ -93,30 +197,25 @@ struct PostCardView: View {
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 10) {
           ForEach(Array(viewModel.selectedImages.enumerated()), id: \.element.id) { index, item in
-            imageCell(item: item, at: index)
+            Image(uiImage: item.image)
+              .resizable()
+              .scaledToFill()
+              .frame(width: 80, height: 80)
+              .clipShape(RoundedRectangle(cornerRadius: 8))
+              .overlay(alignment: .topTrailing) {
+                Button(action: { viewModel.removeImage(at: index) }) {
+                  Image(systemName: "xmark.circle.fill")
+                    .foregroundColor(.red)
+                    .background(Circle().fill(Color.white))
+                }
+                .padding(4)
+              }
           }
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
       }
     }
-  }
-
-  @ViewBuilder
-  private func imageCell(item: IdentifiableImage, at index: Int) -> some View {
-    Image(uiImage: item.image)
-      .resizable()
-      .scaledToFill()
-      .frame(width: 80, height: 80)
-      .clipShape(RoundedRectangle(cornerRadius: 8))
-      .overlay(alignment: .topTrailing) {
-        Button(action: { viewModel.removeImage(at: index) }) {
-          Image(systemName: "xmark.circle.fill")
-            .foregroundColor(.red)
-            .background(Circle().fill(Color.white))
-        }
-        .padding(4)
-      }
   }
 
   @ViewBuilder
@@ -135,7 +234,6 @@ struct PostCardView: View {
     }
   }
 
-  @ViewBuilder
   private var bottomToolbar: some View {
     HStack {
       PhotosPicker(
@@ -148,15 +246,17 @@ struct PostCardView: View {
       }
       .disabled(!viewModel.canAddMoreImages())
 
-      Button(action: { isShowDrafts = true }) {
-        SwiftUI.Label("下書き一覧", systemImage: "tray.and.arrow.down")
-          .labelStyle(.iconOnly)
-          .font(.title2)
-          .foregroundColor(.blue)
-      }
-      .padding(.leading, 16)
+      if isNewPost {
+        Button(action: { isShowDrafts = true }) {
+          SwiftUI.Label("下書き一覧", systemImage: "tray.and.arrow.down")
+            .labelStyle(.iconOnly)
+            .font(.title2)
+            .foregroundColor(.blue)
+        }
+        .padding(.leading, 16)
 
-      replyRuleButton
+        replyRuleButton
+      }
 
       Spacer()
 
@@ -167,12 +267,11 @@ struct PostCardView: View {
     .padding(.bottom, 8)
   }
 
-  @ViewBuilder
   private var replyRuleButton: some View {
     let isRestricted =
       viewModel.replyDisabled || !viewModel.selectedThreadgateRules.isEmpty
       || viewModel.quotingDisabled
-    Button(action: { showReplyAudiencePicker = true }) {
+    return Button(action: { showReplyAudiencePicker = true }) {
       HStack(spacing: 4) {
         Image(systemName: isRestricted ? "lock.fill" : "globe")
           .font(.subheadline)
@@ -184,25 +283,18 @@ struct PostCardView: View {
     .padding(.leading, 12)
   }
 
-  @ViewBuilder
   private var postButton: some View {
     let canPost = viewModel.isTextValid && !viewModel.isUploading && !viewModel.isPosting
-    Button(action: {
+    return Button(action: {
       guard !viewModel.isPosting else { return }
       viewModel.isPosting = true
       Task {
         defer { viewModel.isPosting = false }
         do {
-          try await viewModel.postText()
-          await MainActor.run {
-            viewModel.isPostCompleted = true
-            viewModel.text = ""
-            viewModel.selectedImages = []
-            viewModel.selectedPhotoItems = []
-            withAnimation { isShowPostCard.toggle() }
-          }
+          try await viewModel.post()
+          await MainActor.run { withAnimation { isPresented = false } }
         } catch {
-          await MainActor.run { viewModel.isPostFailed = true }
+          dlog("投稿の送信エラー: \(error)")
         }
       }
     }) {
@@ -216,12 +308,10 @@ struct PostCardView: View {
 
   private func saveDraft() {
     guard !viewModel.text.isEmpty else { return }
-    let draft = PostDraft(text: viewModel.text)
-    modelContext.insert(draft)
+    modelContext.insert(PostDraft(text: viewModel.text))
     isDraftSaved = true
   }
 }
-
 // MARK: - リプライ・引用制限選択シート
 
 private struct ReplyRulePickerSheet: View {

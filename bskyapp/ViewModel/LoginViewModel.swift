@@ -9,8 +9,6 @@ class LoginViewModel: ObservableObject {
   @Published var isLoggedIn: Bool = false
   @Published var hasAgreedToTerms: Bool = false
 
-  private var cancellables = Set<AnyCancellable>()
-
   init() {
     // Check if user is already logged in
     isLoggedIn = SessionManager.shared.isLoggedIn()
